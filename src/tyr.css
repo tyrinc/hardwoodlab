@@ -1,0 +1,114 @@
+/* TYR design tokens — CSS custom properties. v2.0
+   Generated from tyr.tokens.json. Import this once at the root. */
+:root {
+  /* Brand */
+  --tyr-color-green: #2D7363;
+  --tyr-color-brown: #674D35;
+
+  /* Neutrals */
+  --tyr-color-white: #FFFFFF;
+  --tyr-color-neutral-50: #F7F5F0;
+  --tyr-color-neutral-100: #EEEAE0;
+  --tyr-color-neutral-300: #C8C1B4;
+  --tyr-color-neutral-700: #4A4540;
+  --tyr-color-neutral-900: #191715;
+
+  /* Functional / state */
+  --tyr-color-success: #2A6E5E;
+  --tyr-color-warning: #9A6312;
+  --tyr-color-danger:  #A23226;
+  --tyr-color-info:    #2A5B7A;
+
+  /* Extended palette — green ramp (500 = brand green) */
+  --tyr-color-green-50:  #E1ECE9;
+  --tyr-color-green-200: #A0C1B9;
+  --tyr-color-green-500: #2D7363;
+  --tyr-color-green-700: #26574C;
+  --tyr-color-green-900: #223D37;
+
+  /* Extended palette — brown ramp (500 = brand brown; logo/print stay #674D35) */
+  --tyr-color-brown-50:  #E8E4E1;
+  --tyr-color-brown-200: #B3A9A0;
+  --tyr-color-brown-500: #674D35;
+  --tyr-color-brown-700: #423325;
+  --tyr-color-brown-900: #32281F;
+
+  /* Extended palette — accents (charts, illustration, small accents only) */
+  --tyr-color-accent-harvest-gold: #C2A23E;
+  --tyr-color-accent-clay:         #B0613B;
+  --tyr-color-accent-slate-blue:   #35617A;
+  --tyr-color-accent-sage:         #7C8A57;
+
+  /* Semantic */
+  --tyr-color-background: var(--tyr-color-white);
+  --tyr-color-background-muted: var(--tyr-color-neutral-50);
+  --tyr-color-surface: var(--tyr-color-white);
+  --tyr-color-border: var(--tyr-color-neutral-300);
+  --tyr-color-foreground: var(--tyr-color-neutral-900);
+  --tyr-color-foreground-muted: var(--tyr-color-neutral-700);
+  --tyr-color-brand-primary: var(--tyr-color-green);
+  --tyr-color-brand-secondary: var(--tyr-color-brown);
+  --tyr-color-link: var(--tyr-color-green);
+  --tyr-color-focus-ring: var(--tyr-color-green);
+
+  /* Typography */
+  --tyr-font-sans: Inter, Aptos, "Helvetica Neue", Arial, sans-serif;
+  --tyr-font-serif: Georgia, "Times New Roman", serif;
+  --tyr-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --tyr-font-size-caption: 12px;
+  --tyr-font-size-label: 14px;
+  --tyr-font-size-body: 16px;
+  --tyr-font-size-heading-sm: 20px;
+  --tyr-font-size-heading-md: 28px;
+  --tyr-font-size-heading-lg: 40px;
+
+  --tyr-font-weight-regular: 400;
+  --tyr-font-weight-medium: 500;
+  --tyr-font-weight-semibold: 600;
+  --tyr-font-weight-bold: 700;
+  --tyr-font-weight-heavy: 800;
+
+  --tyr-line-height-tight: 1.15;
+  --tyr-line-height-snug: 1.25;
+  --tyr-line-height-normal: 1.5;
+
+  /* Spacing */
+  --tyr-space-1: 4px;
+  --tyr-space-2: 8px;
+  --tyr-space-3: 12px;
+  --tyr-space-4: 16px;
+  --tyr-space-6: 24px;
+  --tyr-space-8: 32px;
+  --tyr-space-12: 48px;
+  --tyr-space-16: 64px;
+
+  /* Radius */
+  --tyr-radius-sm: 2px;
+  --tyr-radius-md: 6px;
+  --tyr-radius-lg: 8px;
+  --tyr-radius-pill: 999px;
+
+  /* Shadow */
+  --tyr-shadow-sm: 0 1px 2px rgba(25, 23, 21, 0.06);
+  --tyr-shadow-md: 0 2px 8px rgba(25, 23, 21, 0.08);
+  --tyr-shadow-lg: 0 8px 24px rgba(25, 23, 21, 0.10);
+
+  /* Border */
+  --tyr-border-width: 1px;
+
+  /* Motion */
+  --tyr-duration-micro: 140ms;
+  --tyr-duration-standard: 220ms;
+  --tyr-duration-entrance: 340ms;
+  --tyr-easing-standard: cubic-bezier(0.2, 0, 0.2, 1);
+  --tyr-easing-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --tyr-duration-micro: 0.01ms;
+    --tyr-duration-standard: 0.01ms;
+    --tyr-duration-entrance: 0.01ms;
+  }
+}
