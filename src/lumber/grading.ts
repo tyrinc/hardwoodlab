@@ -452,6 +452,25 @@ function shortName(name: string): string {
   return name.replace('No.', 'No.')
 }
 
+/** FAS's clear-yield bar, as a percentage (83⅓%). */
+const FAS_YIELD_PCT = (RULES.find(r => r.key === 'FAS')!.twelfths / 12) * 100
+
+/**
+ * Explain how the reverse face earned only a Common grade. When the back's
+ * yield already clears FAS's 83⅓%, the thing holding it back isn't yield —
+ * it's cutting size: the clear wood only comes off in pieces below the FAS
+ * minimum (4″×5′ or 3″×7′). That distinction is the whole reason a board is
+ * FAS 1F and not FAS, so spell it out rather than letting the high yield read
+ * as if it were a Common-grade number.
+ */
+function backGradeClause(back: BackFace): string {
+  const backPct = back.yieldPct.toFixed(0)
+  if (back.yieldPct >= FAS_YIELD_PCT - 1e-6) {
+    return `The back is ${backPct}% clear too — an FAS yield on its own — but that clear wood only comes off in cuttings below the FAS minimum (4″×5′ or 3″×7′), so the back grades ${back.name}.`
+  }
+  return `The back reaches ${backPct}%, good for ${back.name}.`
+}
+
 function summaryCaption(
   finalName: string,
   yieldPct: number,
@@ -468,9 +487,9 @@ function summaryCaption(
     case 'FAS':
       return `${pct}% of the face is clear in ${cutTxt} — comfortably above the 83⅓% that FAS requires, on both faces.`
     case 'FAS 1F':
-      return `Face ${gradedFace} is ${pct}% clear — FAS quality. The back reaches ${back!.yieldPct.toFixed(0)}%, good for ${back!.name}. One FAS face over a sound back: estimated FAS 1F.`
+      return `Face ${gradedFace} is ${pct}% clear — FAS quality. ${backGradeClause(back!)} One FAS face over a Common back: estimated FAS 1F.`
     case 'Selects':
-      return `Face ${gradedFace} is ${pct}% clear — FAS quality — and the back makes ${back!.name}. On a board this size that's estimated Selects.`
+      return `Face ${gradedFace} is ${pct}% clear — FAS quality. ${backGradeClause(back!)} On a board this size that's estimated Selects.`
     case 'Below Grade':
       return `Only ${pct}% of the face is clear — below the 33⅓% that No.3A Common requires.`
     default:
