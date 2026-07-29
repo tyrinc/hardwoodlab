@@ -29,7 +29,7 @@ export default function App() {
     <div className="app">
       <nav className="modnav">
         <span className="brandpill">
-          <img src="/tyr-logo-mark.svg" alt="TYR" />
+          <img src={`${import.meta.env.BASE_URL}tyr-logo-mark.svg`} alt="TYR" />
           Hardwood Lab
         </span>
         <div className="seg">
