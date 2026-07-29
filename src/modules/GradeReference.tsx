@@ -356,7 +356,7 @@ export function GradeReference({ onOpenLab }: Props) {
 
         <section className="gsec">
           <div className="kicker">Worked example</div>
-          <h2>One board, one grade</h2>
+          <h2>Missing FAS by 3.7 units</h2>
           <p>
             A 4/4 board, 8″ wide × 12′ long: that’s SM 8 — a face worth 96 cutting units,
             tallying 8 board feet. It has a split at one end, a knot near the middle, and

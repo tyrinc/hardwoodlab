@@ -33,8 +33,8 @@ export default function App() {
           Hardwood Lab
         </span>
         <div className="seg">
-          <button className={mod === 'grades' ? 'on' : ''} onClick={() => go('grades')}>Grades</button>
           <button className={mod === 'lab' ? 'on' : ''} onClick={() => go('lab')}>Board Grader</button>
+          <button className={mod === 'grades' ? 'on' : ''} onClick={() => go('grades')}>Grades</button>
           <button className={mod === 'convert' ? 'on' : ''} onClick={() => go('convert')}>Converter</button>
         </div>
       </nav>

@@ -38,7 +38,7 @@ export function Scene(props: SceneProps) {
       <StudioEnvironment />
       <directionalLight
         key={`key-light-${Math.round(L)}`}
-        position={[L * 0.28, L * 0.55, L * 0.3]}
+        position={[L * 0.55, L * 0.32, L * 0.3]}
         intensity={1.3}
         castShadow
         shadow-mapSize={[2048, 2048]}

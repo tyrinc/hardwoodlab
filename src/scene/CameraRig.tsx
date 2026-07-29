@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { orbitState, pointerState } from './interaction'
 
-const HOME = { theta: 0.55, phi: 1.08 }
+const HOME = { theta: 0, phi: 1.0 }
 const TOP = { theta: 0.001, phi: 0.16 }
 
 interface Props {
