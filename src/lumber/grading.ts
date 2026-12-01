@@ -165,48 +165,101 @@ function buildGrid(spec: BoardSpec, defects: Defect[]): Grid {
   return { cols, rows, blocked }
 }
 
-interface RectCells {
-  c0: number
-  r0: number
-  nc: number
-  nr: number
+/**
+ * The face reduced to the grid lines that matter: every column/row boundary
+ * where the blocked pattern changes. A handful of defects turns a 768 x 56
+ * cell face into a grid of a few dozen cells, which is what makes searching
+ * over cutting layouts cheap enough to run on every drag.
+ */
+interface Coarse {
+  /** cell-column boundaries, ascending, from 0 to cols */
+  xs: number[]
+  /** cell-row boundaries, ascending, from 0 to rows */
+  ys: number[]
+  nx: number
+  ny: number
+  blocked: Uint8Array
+}
+
+function coarsen(grid: Grid): Coarse {
+  const { cols, rows, blocked } = grid
+  const xs = [0]
+  for (let c = 1; c < cols; c++) {
+    for (let r = 0; r < rows; r++) {
+      if (blocked[r * cols + c] !== blocked[r * cols + c - 1]) {
+        xs.push(c)
+        break
+      }
+    }
+  }
+  xs.push(cols)
+  const ys = [0]
+  for (let r = 1; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (blocked[r * cols + c] !== blocked[(r - 1) * cols + c]) {
+        ys.push(r)
+        break
+      }
+    }
+  }
+  ys.push(rows)
+  const nx = xs.length - 1
+  const ny = ys.length - 1
+  const out = new Uint8Array(nx * ny)
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) out[j * nx + i] = blocked[ys[j] * cols + xs[i]]
+  }
+  return { xs, ys, nx, ny, blocked: out }
+}
+
+/** A candidate cutting in coarse-grid cells: columns [i0, i1), rows [j0, j1). */
+interface Cand {
+  i0: number
+  i1: number
+  j0: number
+  j1: number
+  /** square inches */
+  area: number
 }
 
 /**
- * Largest-area clear rectangle that satisfies at least one minimum-cutting
- * size, via the maximal-rectangle histogram sweep.
+ * Every maximal clear rectangle (one that can't grow in any direction) that
+ * meets at least one minimum-cutting size, largest first. Histogram sweep.
  */
-function bestRect(grid: Grid, minCuttings: { w: number; lFt: number }[]): RectCells | null {
-  const { cols, rows, blocked } = grid
-  const heights = new Int32Array(cols)
-  let best: RectCells | null = null
-  let bestArea = 0
+function maximalRects(g: Coarse, minCuttings: { w: number; lFt: number }[]): Cand[] {
+  const { xs, ys, nx, ny, blocked } = g
+  const heights = new Int32Array(nx)
   const stackH: number[] = []
   const stackS: number[] = []
-  const qualifies = (widIn: number, lenIn: number) =>
-    minCuttings.some(mc => widIn >= mc.w - 1e-6 && lenIn >= mc.lFt * 12 - 1e-6)
-
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      heights[c] = blocked[r * cols + c] ? 0 : heights[c] + 1
-    }
+  const out: Cand[] = []
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) heights[i] = blocked[j * nx + i] ? 0 : heights[i] + 1
     stackH.length = 0
     stackS.length = 0
-    for (let c = 0; c <= cols; c++) {
-      const h = c < cols ? heights[c] : 0
-      let start = c
+    for (let i = 0; i <= nx; i++) {
+      const h = i < nx ? heights[i] : 0
+      let start = i
       while (stackH.length && stackH[stackH.length - 1] > h) {
         const th = stackH.pop()!
         const ts = stackS.pop()!
-        const nc = c - ts
-        const lenIn = nc * CELL
-        const widIn = th * CELL
-        const area = lenIn * widIn
-        if (area > bestArea && qualifies(widIn, lenIn)) {
-          bestArea = area
-          best = { c0: ts, r0: r - th + 1, nc, nr: th }
-        }
         start = ts
+        // the sweep guarantees it can't grow up or sideways; skip it if it can
+        // still grow down, because a later row will report the taller version
+        if (j + 1 < ny) {
+          let open = true
+          for (let k = ts; k < i; k++) {
+            if (blocked[(j + 1) * nx + k]) {
+              open = false
+              break
+            }
+          }
+          if (open) continue
+        }
+        const lenIn = (xs[i] - xs[ts]) * CELL
+        const widIn = (ys[j + 1] - ys[j - th + 1]) * CELL
+        if (minCuttings.some(mc => widIn >= mc.w - 1e-6 && lenIn >= mc.lFt * 12 - 1e-6)) {
+          out.push({ i0: ts, i1: i, j0: j - th + 1, j1: j + 1, area: lenIn * widIn })
+        }
       }
       if (!stackH.length || stackH[stackH.length - 1] < h) {
         stackH.push(h)
@@ -214,27 +267,86 @@ function bestRect(grid: Grid, minCuttings: { w: number; lFt: number }[]): RectCe
       }
     }
   }
-  return best
+  return out.sort((a, b) => b.area - a.area || a.i0 - b.i0 || a.j0 - b.j0)
 }
 
+/** how many of the largest candidates to try at each step */
+const BRANCH = 4
+/** search-node cap per attempt, so a pathological board can't stall a drag */
+const NODE_BUDGET = 400
+
+/**
+ * Lay out up to `allowed` clear cuttings for the most cutting units.
+ *
+ * Taking the single largest rectangle first is not always best: one long
+ * strip can strand the rest of the face in pieces too small to count, where
+ * two shorter full-width cuttings would have covered nearly all of it. So
+ * this is a bounded depth-first search: at each step it tries the few largest
+ * maximal rectangles, not just the largest. The first path it explores is
+ * exactly the largest-first layout, so the result is never worse than that.
+ * It is a strong heuristic, not a proof of the optimum.
+ */
 function findCuttings(source: Grid, rule: RuleDef, sm: number): { cuttings: Cutting[]; units: number; allowed: number } {
-  const grid: Grid = { cols: source.cols, rows: source.rows, blocked: source.blocked.slice() }
   const allowed = rule.maxCuts(sm)
-  const cuttings: Cutting[] = []
-  let units = 0
-  for (let i = 0; i < allowed; i++) {
-    const rect = bestRect(grid, rule.minCuttings)
-    if (!rect) break
-    for (let r = rect.r0; r < rect.r0 + rect.nr; r++) {
-      for (let c = rect.c0; c < rect.c0 + rect.nc; c++) grid.blocked[r * grid.cols + c] = 1
+  const g = coarsen(source)
+  const { xs, ys, nx, ny } = g
+
+  let free = 0
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      if (!g.blocked[j * nx + i]) free += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]) * CELL * CELL
     }
-    const l = rect.nc * CELL
-    const w = rect.nr * CELL
-    const cut: Cutting = { x: rect.c0 * CELL, y: rect.r0 * CELL, l, w, units: (w * l) / 12 }
-    units += cut.units
-    cuttings.push(cut)
   }
-  return { cuttings, units, allowed }
+
+  let best: Cand[] = []
+  let bestArea = 0
+  let nodes = 0
+  let done = false
+  const chosen: Cand[] = []
+
+  const paint = (c: Cand, v: 0 | 1) => {
+    for (let j = c.j0; j < c.j1; j++) {
+      for (let i = c.i0; i < c.i1; i++) g.blocked[j * nx + i] = v
+    }
+  }
+
+  const search = (left: number, area: number) => {
+    if (area > bestArea + 1e-9) {
+      bestArea = area
+      best = chosen.slice()
+      // every clear square inch is already inside a cutting
+      if (bestArea >= free - 1e-6) done = true
+    }
+    if (left === 0 || done) return
+    if (++nodes > NODE_BUDGET) {
+      done = true
+      return
+    }
+    const cands = maximalRects(g, rule.minCuttings)
+    if (!cands.length) return
+    // no later cutting can be larger than the largest one available now
+    if (area + Math.min(free - area, left * cands[0].area) <= bestArea + 1e-9) return
+    const n = Math.min(BRANCH, cands.length)
+    for (let k = 0; k < n && !done; k++) {
+      const c = cands[k]
+      paint(c, 1)
+      chosen.push(c)
+      search(left - 1, area + c.area)
+      chosen.pop()
+      paint(c, 0)
+    }
+  }
+  search(allowed, 0)
+
+  const cuttings: Cutting[] = best
+    .slice()
+    .sort((a, b) => b.area - a.area)
+    .map(c => {
+      const l = (xs[c.i1] - xs[c.i0]) * CELL
+      const w = (ys[c.j1] - ys[c.j0]) * CELL
+      return { x: xs[c.i0] * CELL, y: ys[c.j0] * CELL, l, w, units: (w * l) / 12 }
+    })
+  return { cuttings, units: cuttings.reduce((sum, c) => sum + c.units, 0), allowed }
 }
 
 function gradeFace(spec: BoardSpec, defects: Defect[], face: Face, sm: number): FaceResult {
@@ -404,7 +516,7 @@ export function gradeBoard(spec: BoardSpec, defects: Defect[]): GradeResult {
       kind: 'cutting',
       face: gradedFace,
       cutting: i,
-      caption: `Cutting ${i + 1}: ${fmtCut(c)} of clear wood — ${c.units.toFixed(1)} cutting units${i === 0 ? ' (width in inches × length in feet)' : ''}.`,
+      caption: `Cutting ${i + 1}: ${fmtCut(c)} of clear wood — ${fmtUnits(c.units)} cutting units${i === 0 ? ' (width in inches × length in feet)' : ''}.`,
     })
   })
   for (const d of faceDefects(defects, gradedFace)) {
@@ -424,7 +536,7 @@ export function gradeBoard(spec: BoardSpec, defects: Defect[]): GradeResult {
         kind: 'cutting',
         face: back.face,
         cutting: i,
-        caption: `Back cutting ${i + 1}: ${fmtCut(c)} — ${c.units.toFixed(1)} cutting units.`,
+        caption: `Back cutting ${i + 1}: ${fmtCut(c)} — ${fmtUnits(c.units)} cutting units.`,
       })
     })
     for (const d of faceDefects(defects, back.face)) {
