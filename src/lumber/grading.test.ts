@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gradeBoard, fmtCut, fmtIn, fmtLenFt, type Cutting } from './grading'
+import { gradeBoard, fmtCut, fmtIn, fmtLenFt, RULES, type Cutting } from './grading'
 import { mulberry32 } from './noise'
 import type { BoardSpec, Defect, DefectType, Face } from '../types'
 
@@ -42,27 +42,27 @@ describe('board size limits', () => {
     expect(gradeBoard(board(8, 6), []).finalName).toBe('Selects')
   })
 
-  it('drops a clear board under 4" x 6\' to No.1 Common', () => {
-    expect(gradeBoard(board(3.5, 8), []).finalName).toBe('No.1 Common')
-    expect(gradeBoard(board(8, 5), []).finalName).toBe('No.1 Common')
+  it('drops a clear board under 4" x 6\' to #1C', () => {
+    expect(gradeBoard(board(3.5, 8), []).finalName).toBe('#1C')
+    expect(gradeBoard(board(8, 5), []).finalName).toBe('#1C')
   })
 })
 
 describe('faces', () => {
-  it('grades FAS 1F when only the back carries defects', () => {
+  it('grades FAS1F when only the back carries defects', () => {
     const g = gradeBoard(board(8, 10), [defect('knot', 2, 28.5, 31.5, 2.5, 5.5), defect('knot', 2, 78.5, 81.5, 2.5, 5.5)])
-    expect(g.finalName).toBe('FAS 1F')
+    expect(g.finalName).toBe('FAS1F')
     expect(g.gradedFace).toBe(1)
     expect(g.back?.face).toBe(2)
-    expect(g.back?.name).toBe('No.1 Common')
+    expect(g.back?.name).toBe('#1C')
   })
 
   it('judges Common grades on the poorer face', () => {
-    // face 1 is riddled, face 2 is clear: the back is too poor for FAS 1F
+    // face 1 is riddled, face 2 is clear: the back is too poor for FAS1F
     const knots = Array.from({ length: 9 }, (_, i) => defect('knot', 1, 6 + i * 12, 9 + i * 12, 2.5, 5.5))
     const g = gradeBoard(board(8, 10), knots)
     expect(g.gradedFace).toBe(1)
-    expect(['No.2A Common', 'No.3A Common', 'Below Grade']).toContain(g.finalName)
+    expect(['#2AC', '#3AC', 'Below Grade']).toContain(g.finalName)
   })
 
   it('falls below grade when almost nothing is clear', () => {
@@ -81,7 +81,38 @@ describe('wane', () => {
   it('counts wane longer than half the edge against the cuttings, on both faces', () => {
     const g = gradeBoard(board(6, 10), [defect('wane', 1, 0, 90, 0, 2)])
     expect(g.finalName).not.toBe('FAS')
-    expect(g.finalName).not.toBe('FAS 1F')
+    expect(g.finalName).not.toBe('FAS1F')
+  })
+})
+
+describe('wane on the other face', () => {
+  it('blocks the same physical edge, which is the far edge as seen from the back', () => {
+    // 2" of wane the full length of Face 1's near edge, plus a knot on Face 2 so
+    // Face 2 is the poorer face and its cuttings are the ones reported
+    const g = gradeBoard(board(8, 10), [defect('wane', 1, 0, 120, 0, 2), defect('knot', 2, 58, 62, 1, 5)])
+    expect(g.gradedFace).toBe(2)
+    expect(g.cuttings.length).toBeGreaterThan(0)
+    for (const c of g.cuttings) expect(c.y + c.w).toBeLessThanOrEqual(6)
+  })
+
+  it('totals wane per physical edge across both faces', () => {
+    // 40" on Face 1's near edge and 40" on Face 2's far edge are the same edge:
+    // 80" of a 120" board, over the half-length allowance
+    const g = gradeBoard(board(8, 10), [defect('wane', 1, 0, 40, 0, 1.5), defect('wane', 2, 80, 120, 6.5, 8)])
+    expect(g.checks.some(c => c.text.includes('Wane within the FAS allowance'))).toBe(false)
+    // on opposite edges, each is within the allowance
+    const h = gradeBoard(board(8, 10), [defect('wane', 1, 0, 40, 0, 1.5), defect('wane', 2, 80, 120, 0, 1.5)])
+    expect(h.checks.some(c => c.text.includes('Wane within the FAS allowance'))).toBe(true)
+  })
+})
+
+describe('cuttings allowed', () => {
+  it('caps the count at 4 for FAS, 5 for #1C and 7 for #2AC on large boards', () => {
+    const sm19 = (rule: string) => RULES.find(r => r.name === rule)!.maxCuts(19)
+    expect(sm19('FAS')).toBe(4)
+    expect(sm19('#1C')).toBe(5) // (19 + 1) / 3 would allow 6
+    expect(sm19('#2AC')).toBe(7) // 19 / 2 would allow 9
+    expect(RULES.find(r => r.name === '#1C')!.maxCuts(8)).toBe(3)
   })
 })
 
@@ -145,7 +176,7 @@ describe('cutting search', () => {
       })
       const g = gradeBoard(board(W, Lft), defects)
       const sets: { face: Face; cuts: Cutting[]; fas: boolean }[] = [
-        { face: g.gradedFace, cuts: g.cuttings, fas: ['FAS', 'FAS 1F', 'Selects'].includes(g.finalName) },
+        { face: g.gradedFace, cuts: g.cuttings, fas: ['FAS', 'FAS1F', 'Selects'].includes(g.finalName) },
       ]
       if (g.back) sets.push({ face: g.back.face, cuts: g.back.cuttings, fas: false })
       for (const { face, cuts, fas } of sets) {
@@ -158,9 +189,12 @@ describe('cutting search', () => {
           expect(c.l).toBeGreaterThanOrEqual(24)
           for (const other of cuts.slice(i + 1)) expect(overlaps(c, other)).toBe(false)
           for (const d of defects) {
-            // FAS cuttings may run through wane that is within the allowance
+            // FAS cuttings may run through wane that is within the allowance;
+            // on the face it wasn't placed on, wane sits mirrored across the width
             const blocks = d.type === 'wane' ? !fas : d.face === face
-            if (blocks) expect(overlaps(c, footprint(d))).toBe(false)
+            const fp = footprint(d)
+            if (d.type === 'wane' && d.face !== face) fp.y = W - fp.y - fp.w
+            if (blocks) expect(overlaps(c, fp)).toBe(false)
           }
         })
       }

@@ -46,11 +46,17 @@ export const SPECIES: Record<SpeciesKey, SpeciesDef> = {
     ringSpacing: 0.78, ringContrast: 0.55, cathedral: 2.8, warp: 0.6,
     poreStrength: 0.22, poreScale: [1.8, 12], patch: 0.14, curl: 0, flecks: 0,
   },
-  maple: {
-    key: 'maple', name: 'Maple',
+  hardMaple: {
+    key: 'hardMaple', name: 'Hard Maple',
     early: [233, 217, 186], late: [208, 185, 149],
     ringSpacing: 1.15, ringContrast: 0.4, cathedral: 2.2, warp: 0.4,
     poreStrength: 0.08, poreScale: [1.5, 10], patch: 0.06, curl: 0.05, flecks: 0,
+  },
+  softMaple: {
+    key: 'softMaple', name: 'Soft Maple',
+    early: [224, 208, 184], late: [190, 170, 146],
+    ringSpacing: 1.3, ringContrast: 0.45, cathedral: 2.4, warp: 0.5,
+    poreStrength: 0.1, poreScale: [1.5, 10], patch: 0.12, curl: 0.02, flecks: 0,
   },
   cherry: {
     key: 'cherry', name: 'Cherry',
@@ -63,6 +69,18 @@ export const SPECIES: Record<SpeciesKey, SpeciesDef> = {
     early: [212, 186, 140], late: [150, 120, 80],
     ringSpacing: 1.05, ringContrast: 0.75, cathedral: 3.4, warp: 0.5,
     poreStrength: 0.42, poreScale: [2.4, 16], patch: 0.08, curl: 0, flecks: 0,
+  },
+  hickory: {
+    key: 'hickory', name: 'Hickory',
+    early: [214, 184, 142], late: [146, 104, 70],
+    ringSpacing: 0.95, ringContrast: 0.7, cathedral: 3.0, warp: 0.55,
+    poreStrength: 0.36, poreScale: [2.2, 14], patch: 0.2, curl: 0, flecks: 0,
+  },
+  poplar: {
+    key: 'poplar', name: 'Poplar',
+    early: [222, 216, 176], late: [178, 180, 132],
+    ringSpacing: 1.25, ringContrast: 0.35, cathedral: 2.3, warp: 0.45,
+    poreStrength: 0.05, poreScale: [1.5, 10], patch: 0.2, curl: 0, flecks: 0,
   },
 }
 

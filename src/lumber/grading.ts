@@ -34,21 +34,21 @@ export interface RuleDef {
 export const RULES: RuleDef[] = [
   {
     key: 'FAS', name: 'FAS', minBoardW: 6, minBoardLFt: 8, twelfths: 10, reqLabel: '83⅓%',
-    maxCuts: sm => Math.max(1, Math.floor(sm / 4)),
+    maxCuts: sm => Math.min(4, Math.max(1, Math.floor(sm / 4))),
     minCuttings: [{ w: 4, lFt: 5 }, { w: 3, lFt: 7 }],
   },
   {
-    key: '1C', name: 'No.1 Common', minBoardW: 3, minBoardLFt: 4, twelfths: 8, reqLabel: '66⅔%',
-    maxCuts: sm => Math.max(1, Math.floor((sm + 1) / 3)),
+    key: '1C', name: '#1C', minBoardW: 3, minBoardLFt: 4, twelfths: 8, reqLabel: '66⅔%',
+    maxCuts: sm => Math.min(5, Math.max(1, Math.floor((sm + 1) / 3))),
     minCuttings: [{ w: 4, lFt: 2 }, { w: 3, lFt: 3 }],
   },
   {
-    key: '2A', name: 'No.2A Common', minBoardW: 3, minBoardLFt: 4, twelfths: 6, reqLabel: '50%',
-    maxCuts: sm => Math.max(1, Math.floor(sm / 2)),
+    key: '2A', name: '#2AC', minBoardW: 3, minBoardLFt: 4, twelfths: 6, reqLabel: '50%',
+    maxCuts: sm => Math.min(7, Math.max(1, Math.floor(sm / 2))),
     minCuttings: [{ w: 3, lFt: 2 }],
   },
   {
-    key: '3A', name: 'No.3A Common', minBoardW: 3, minBoardLFt: 4, twelfths: 4, reqLabel: '33⅓%',
+    key: '3A', name: '#3AC', minBoardW: 3, minBoardLFt: 4, twelfths: 4, reqLabel: '33⅓%',
     maxCuts: () => 12,
     minCuttings: [{ w: 3, lFt: 2 }],
   },
@@ -104,7 +104,7 @@ export interface GradeResult {
   finalName: string
   gradedFace: Face
   cuttings: Cutting[]
-  /** for FAS 1F / Selects: how the reverse face earned its Common grade */
+  /** for FAS1F / Selects: how the reverse face earned its Common grade */
   back?: BackFace
   yieldPct: number
   checks: Check[]
@@ -121,9 +121,27 @@ interface Grid {
   blocked: Uint8Array
 }
 
-function faceDefects(defects: Defect[], face: Face): Defect[] {
-  // Wane removes wood from the edge, so it blocks both faces.
-  return defects.filter(d => d.face === face || d.type === 'wane')
+/**
+ * Face coordinates are "as viewed": y runs from the near edge of whichever
+ * face is up, so the same physical edge is y = 0 on one face and y = W on the
+ * other. This is a wane's y in Face 1 terms, i.e. which physical edge it is on.
+ */
+function waneEdgeY(d: Defect, W: number): number {
+  return d.face === 1 ? d.y : W - d.y
+}
+
+/**
+ * The defects that affect a face, in that face's coordinates. Wane removes
+ * wood from the edge, so it counts on both faces: on the face it wasn't placed
+ * on it is mirrored across the width to stay on the same physical edge.
+ */
+function faceDefects(defects: Defect[], face: Face, W: number): Defect[] {
+  const out: Defect[] = []
+  for (const d of defects) {
+    if (d.face === face) out.push(d)
+    else if (d.type === 'wane') out.push({ ...d, face, y: W - d.y })
+  }
+  return out
 }
 
 /**
@@ -136,14 +154,14 @@ function waneAllowance(spec: BoardSpec, defects: Defect[]): { near: boolean; far
   let far = 0
   for (const d of defects) {
     if (d.type !== 'wane') continue
-    if (d.y < spec.widthIn / 2) near += d.l
+    if (waneEdgeY(d, spec.widthIn) < spec.widthIn / 2) near += d.l
     else far += d.l
   }
   return { near: near <= L / 2 + 1e-6, far: far <= L / 2 + 1e-6 }
 }
 
 function waneAdmitted(d: Defect, spec: BoardSpec, adm: { near: boolean; far: boolean }): boolean {
-  return d.type === 'wane' && (d.y < spec.widthIn / 2 ? adm.near : adm.far)
+  return d.type === 'wane' && (waneEdgeY(d, spec.widthIn) < spec.widthIn / 2 ? adm.near : adm.far)
 }
 
 function buildGrid(spec: BoardSpec, defects: Defect[]): Grid {
@@ -350,7 +368,7 @@ function findCuttings(source: Grid, rule: RuleDef, sm: number): { cuttings: Cutt
 }
 
 function gradeFace(spec: BoardSpec, defects: Defect[], face: Face, sm: number): FaceResult {
-  const all = faceDefects(defects, face)
+  const all = faceDefects(defects, face, spec.widthIn)
   const adm = waneAllowance(spec, defects)
   // FAS admits wane within the allowance, so it doesn't block those cuttings
   const gridFas = buildGrid(spec, all.filter(d => !waneAdmitted(d, spec, adm)))
@@ -432,7 +450,7 @@ export function gradeBoard(spec: BoardSpec, defects: Defect[]): GradeResult {
     RANK[(fasQ1 ? f2 : f1).gradeKey] >= RANK['1C']) {
     const best: Face = fasQ1 ? 1 : 2
     const poor: Face = best === 1 ? 2 : 1
-    finalName = bigEnoughFas ? 'FAS 1F' : 'Selects'
+    finalName = bigEnoughFas ? 'FAS1F' : 'Selects'
     gradedFace = best
     decisive = attemptOf(faces[best], 'FAS')
     const pf = faces[poor]
@@ -493,7 +511,7 @@ export function gradeBoard(spec: BoardSpec, defects: Defect[]): GradeResult {
 
   // name the concrete reason the next grade up was missed
   let nextMiss: string | null = null
-  if (finalName !== 'FAS' && finalName !== 'FAS 1F' && finalName !== 'Selects' && finalName !== 'Below Grade') {
+  if (finalName !== 'FAS' && finalName !== 'FAS1F' && finalName !== 'Selects' && finalName !== 'Below Grade') {
     const next = RULES[RULES.findIndex(r => r.key === rule.key) - 1]
     if (next) {
       const att = attemptOf(faces[gradedFace], next.key)
@@ -519,7 +537,7 @@ export function gradeBoard(spec: BoardSpec, defects: Defect[]): GradeResult {
       caption: `Cutting ${i + 1}: ${fmtCut(c)} of clear wood — ${fmtUnits(c.units)} cutting units${i === 0 ? ' (width in inches × length in feet)' : ''}.`,
     })
   })
-  for (const d of faceDefects(defects, gradedFace)) {
+  for (const d of faceDefects(defects, gradedFace, W)) {
     const caption = rule.key === 'FAS' && waneAdmitted(d, spec, adm)
       ? 'Light wane — within the FAS allowance of half the edge, so it doesn\'t block the cuttings.'
       : DEFECT_CAPTION[d.type]
@@ -529,7 +547,7 @@ export function gradeBoard(spec: BoardSpec, defects: Defect[]): GradeResult {
     steps.push({
       kind: 'face',
       face: back.face,
-      caption: `Now the back — Face ${back.face}. ${finalName} needs No.1 Common or better here: 66⅔% clear in smaller cuttings.`,
+      caption: `Now the back — Face ${back.face}. ${finalName} needs #1C or better here: 66⅔% clear in smaller cuttings.`,
     })
     back.cuttings.forEach((c, i) => {
       steps.push({
@@ -539,7 +557,7 @@ export function gradeBoard(spec: BoardSpec, defects: Defect[]): GradeResult {
         caption: `Back cutting ${i + 1}: ${fmtCut(c)} — ${fmtUnits(c.units)} cutting units.`,
       })
     })
-    for (const d of faceDefects(defects, back.face)) {
+    for (const d of faceDefects(defects, back.face, W)) {
       steps.push({ kind: 'defect', face: back.face, defectId: d.id, caption: DEFECT_CAPTION[d.type] })
     }
   }
@@ -564,7 +582,7 @@ export function gradeBoard(spec: BoardSpec, defects: Defect[]): GradeResult {
 }
 
 function shortName(name: string): string {
-  return name === 'Below Grade' ? 'No.3A Common' : name
+  return name === 'Below Grade' ? '#3AC' : name
 }
 
 /** cutting units to one decimal, without a trailing .0 */
@@ -589,7 +607,7 @@ const FAS_TWELFTHS = RULES.find(r => r.key === 'FAS')!.twelfths
  * yield already clears FAS's 83⅓%, the thing holding it back isn't yield —
  * it's cutting size: the clear wood only comes off in pieces below the FAS
  * minimum (4″×5′ or 3″×7′). That distinction is the whole reason a board is
- * FAS 1F and not FAS, so spell it out rather than letting the high yield read
+ * FAS1F and not FAS, so spell it out rather than letting the high yield read
  * as if it were a Common-grade number.
  */
 function backGradeClause(back: BackFace, sm: number): string {
@@ -618,8 +636,8 @@ function summaryCaption(
   switch (finalName) {
     case 'FAS':
       return `${found}. ${reqText(rule, sm)}, and both faces make it.`
-    case 'FAS 1F':
-      return `Face ${gradedFace} has ${found}: FAS quality. ${backGradeClause(back!, sm)} One FAS face over a Common back: estimated FAS 1F.`
+    case 'FAS1F':
+      return `Face ${gradedFace} has ${found}: FAS quality. ${backGradeClause(back!, sm)} One FAS face over a Common back: estimated FAS1F.`
     case 'Selects':
       return `Face ${gradedFace} has ${found}: FAS quality. ${backGradeClause(back!, sm)} On a board this size that's estimated Selects.`
     case 'Below Grade':

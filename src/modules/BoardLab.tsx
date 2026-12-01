@@ -156,14 +156,14 @@ export function BoardLab({ spec, setSpec, defects, setDefects, onOpenFullGuide }
 
         <div className="hud hud-tr">
           <div className="seg">
-            <button className={activeFace === 1 ? 'on' : ''} onClick={() => switchFace(1)}>Face 1</button>
-            <button className={activeFace === 2 ? 'on' : ''} onClick={() => switchFace(2)}>Face 2</button>
+            <button className={activeFace === 1 ? 'on' : ''} aria-pressed={activeFace === 1} onClick={() => switchFace(1)}>Face 1</button>
+            <button className={activeFace === 2 ? 'on' : ''} aria-pressed={activeFace === 2} onClick={() => switchFace(2)}>Face 2</button>
           </div>
           <button className="ghostbtn" onClick={resetAll}>Reset</button>
         </div>
 
         {armed && !why.active && (
-          <div className="hint">Click the board to place a {DEFECT_LABEL[armed].toLowerCase()}</div>
+          <div className="hint" role="status">Click the board to place a {DEFECT_LABEL[armed].toLowerCase()}</div>
         )}
 
         {!why.active && (

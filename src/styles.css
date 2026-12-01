@@ -1,4 +1,4 @@
-@import './tyr.css';
+@import './TYR.css';
 
 :root {
   --text: var(--tyr-color-foreground);
@@ -1302,4 +1302,19 @@ body {
   .convres.wide {
     grid-column: auto;
   }
+}
+
+/* dialogs take focus on open; the container itself needs no ring */
+[role='dialog']:focus {
+  outline: none;
+}
+
+.convfield input[aria-invalid='true'] {
+  border-color: var(--tyr-color-danger);
+}
+
+.convhint {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--tyr-color-danger);
 }

@@ -1,4 +1,6 @@
-export type SpeciesKey = 'whiteOak' | 'redOak' | 'walnut' | 'maple' | 'cherry' | 'ash'
+export type SpeciesKey =
+  | 'whiteOak' | 'redOak' | 'walnut' | 'hardMaple' | 'softMaple'
+  | 'cherry' | 'ash' | 'hickory' | 'poplar'
 
 // 'pith' is the merged linear-separation mark: it stands in for split, check,
 // and pith, which the grading engine already treats identically (each just
