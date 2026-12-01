@@ -90,6 +90,9 @@ export interface BackFace {
   cuttings: Cutting[]
   name: string
   yieldPct: number
+  /** clear cutting units found on the back, and what its grade requires */
+  units: number
+  required: number
 }
 
 export interface GradeResult {
@@ -328,10 +331,12 @@ export function gradeBoard(spec: BoardSpec, defects: Defect[]): GradeResult {
       cuttings: pAttempt.cuttings,
       name: RULES.find(r => r.key === pKey)!.name,
       yieldPct: Math.min(100, (pAttempt.units / (smExact * 12)) * 100),
+      units: pAttempt.units,
+      required: pAttempt.required,
     }
     extraCheck = {
       ok: true,
-      text: `Face ${best} grades FAS; the back is ${back.name} (${back.yieldPct.toFixed(0)}% clear)`,
+      text: `Face ${best} grades FAS; the back is ${back.name} (${fmtUnits(back.units)} units, needs ${back.required})`,
     }
   } else {
     const poor: Face = RANK[f1.gradeKey] === RANK[f2.gradeKey]
@@ -366,7 +371,7 @@ export function gradeBoard(spec: BoardSpec, defects: Defect[]): GradeResult {
     },
     {
       ok: decisive.unitsOk,
-      text: `${yieldPct.toFixed(0)}% clear yield — ${rule.reqLabel} required`,
+      text: `${fmtUnits(decisive.units)} clear cutting units (${yieldPct.toFixed(0)}% of the face). ${reqText(rule, sm)}`,
     },
   ]
   if (extraCheck) checks.push(extraCheck)
@@ -380,15 +385,14 @@ export function gradeBoard(spec: BoardSpec, defects: Defect[]): GradeResult {
     const next = RULES[RULES.findIndex(r => r.key === rule.key) - 1]
     if (next) {
       const att = attemptOf(faces[gradedFace], next.key)
-      const pct = Math.min(100, (att.units / (smExact * 12)) * 100).toFixed(0)
       if (W < next.minBoardW) {
         nextMiss = `${next.name} needs a ${next.minBoardW}″-wide board — this one is ${fmtIn(W)}″`
       } else if (Lft < next.minBoardLFt) {
         nextMiss = `${next.name} needs ${next.minBoardLFt}′ of length — this board is ${Lft}′`
       } else if (att.allowed < decisive.cuttings.length) {
-        nextMiss = `${next.name} allows only ${att.allowed} cutting${att.allowed === 1 ? '' : 's'} at this size — the best ${att.allowed === 1 ? 'one reaches' : `${att.cuttings.length} reach`} ${pct}%, short of ${next.reqLabel}`
+        nextMiss = `${next.name} allows only ${att.allowed} cutting${att.allowed === 1 ? '' : 's'} at this size — the best ${att.allowed === 1 ? 'one reaches' : `${att.cuttings.length} reach`} ${fmtUnits(att.units)} units, short of the ${att.required} required`
       } else {
-        nextMiss = `${next.name} needs ${next.reqLabel} clear — this face reaches ${pct}%`
+        nextMiss = `${next.name} needs ${att.required} units (${next.reqLabel} of SM ${sm}) and this face reaches ${fmtUnits(att.units)}`
       }
       checks.push({ ok: false, text: nextMiss })
     }
@@ -430,7 +434,7 @@ export function gradeBoard(spec: BoardSpec, defects: Defect[]): GradeResult {
   steps.push({
     kind: 'summary',
     face: gradedFace,
-    caption: summaryCaption(finalName, yieldPct, decisive, rule, gradedFace, back, nextMiss),
+    caption: summaryCaption(finalName, yieldPct, decisive, rule, gradedFace, back, nextMiss, sm),
   })
 
   return {
@@ -448,12 +452,25 @@ export function gradeBoard(spec: BoardSpec, defects: Defect[]): GradeResult {
 }
 
 function shortName(name: string): string {
-  if (name === 'Below Grade') return 'No.3A Common'
-  return name.replace('No.', 'No.')
+  return name === 'Below Grade' ? 'No.3A Common' : name
 }
 
-/** FAS's clear-yield bar, as a percentage (83⅓%). */
-const FAS_YIELD_PCT = (RULES.find(r => r.key === 'FAS')!.twelfths / 12) * 100
+/** cutting units to one decimal, without a trailing .0 */
+function fmtUnits(u: number): string {
+  return u.toFixed(1).replace(/\.0$/, '')
+}
+
+/**
+ * The requirement as the engine tests it. A grade's yield is a share of the
+ * *rounded* SM (SM x 12 units), so it is quoted in units: comparing the face's
+ * exact percentage with the grade's nominal percentage can disagree with the
+ * verdict whenever SM rounds.
+ */
+function reqText(rule: RuleDef, sm: number): string {
+  return `${rule.name} needs ${sm * rule.twelfths} (${rule.reqLabel} of SM ${sm})`
+}
+
+const FAS_TWELFTHS = RULES.find(r => r.key === 'FAS')!.twelfths
 
 /**
  * Explain how the reverse face earned only a Common grade. When the back's
@@ -463,12 +480,12 @@ const FAS_YIELD_PCT = (RULES.find(r => r.key === 'FAS')!.twelfths / 12) * 100
  * FAS 1F and not FAS, so spell it out rather than letting the high yield read
  * as if it were a Common-grade number.
  */
-function backGradeClause(back: BackFace): string {
-  const backPct = back.yieldPct.toFixed(0)
-  if (back.yieldPct >= FAS_YIELD_PCT - 1e-6) {
-    return `The back is ${backPct}% clear too — an FAS yield on its own — but that clear wood only comes off in cuttings below the FAS minimum (4″×5′ or 3″×7′), so the back grades ${back.name}.`
+function backGradeClause(back: BackFace, sm: number): string {
+  const units = fmtUnits(back.units)
+  if (back.units >= sm * FAS_TWELFTHS - 1e-6) {
+    return `The back has ${units} clear units too — an FAS yield on its own — but that clear wood only comes off in cuttings below the FAS minimum (4″×5′ or 3″×7′), so the back grades ${back.name}.`
   }
-  return `The back reaches ${backPct}%, good for ${back.name}.`
+  return `The back reaches ${units} units, good for ${back.name} (needs ${back.required}).`
 }
 
 function summaryCaption(
@@ -479,20 +496,23 @@ function summaryCaption(
   gradedFace: Face,
   back: BackFace | undefined,
   nextMiss: string | null,
+  sm: number,
 ): string {
   const pct = yieldPct.toFixed(0)
   const n = decisive.cuttings.length
   const cutTxt = `${n} cutting${n === 1 ? '' : 's'}`
+  const units = fmtUnits(decisive.units)
+  const found = `${units} clear cutting units in ${cutTxt} (${pct}% of the face)`
   switch (finalName) {
     case 'FAS':
-      return `${pct}% of the face is clear in ${cutTxt} — comfortably above the 83⅓% that FAS requires, on both faces.`
+      return `${found}. ${reqText(rule, sm)}, and both faces make it.`
     case 'FAS 1F':
-      return `Face ${gradedFace} is ${pct}% clear — FAS quality. ${backGradeClause(back!)} One FAS face over a Common back: estimated FAS 1F.`
+      return `Face ${gradedFace} has ${found}: FAS quality. ${backGradeClause(back!, sm)} One FAS face over a Common back: estimated FAS 1F.`
     case 'Selects':
-      return `Face ${gradedFace} is ${pct}% clear — FAS quality. ${backGradeClause(back!)} On a board this size that's estimated Selects.`
+      return `Face ${gradedFace} has ${found}: FAS quality. ${backGradeClause(back!, sm)} On a board this size that's estimated Selects.`
     case 'Below Grade':
-      return `Only ${pct}% of the face is clear — below the 33⅓% that No.3A Common requires.`
+      return `Only ${found}. ${reqText(rule, sm)}.`
     default:
-      return `${pct}% of the face is clear in ${cutTxt} — enough for ${rule.name} (${rule.reqLabel}).${nextMiss ? ` ${nextMiss}.` : ''}`
+      return `${found}. ${reqText(rule, sm)}.${nextMiss ? ` ${nextMiss}.` : ''}`
   }
 }

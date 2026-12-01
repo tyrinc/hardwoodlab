@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BoardLab } from './modules/BoardLab'
 import { GradeReference } from './modules/GradeReference'
 import { VolumeConverter } from './modules/VolumeConverter'
+import type { BoardSpec, Defect } from './types'
 
 type ModuleKey = 'lab' | 'grades' | 'convert'
 
@@ -13,6 +14,9 @@ function moduleFromHash(): ModuleKey {
 
 export default function App() {
   const [mod, setMod] = useState<ModuleKey>(moduleFromHash)
+  // The board lives here, not in BoardLab, so it survives a trip to another module.
+  const [spec, setSpec] = useState<BoardSpec>({ species: 'whiteOak', thicknessIn: 1, widthIn: 8, lengthFt: 10 })
+  const [defects, setDefects] = useState<Defect[]>([])
 
   useEffect(() => {
     const onHash = () => setMod(moduleFromHash())
@@ -38,7 +42,15 @@ export default function App() {
           <button className={mod === 'convert' ? 'on' : ''} onClick={() => go('convert')}>Converter</button>
         </div>
       </nav>
-      {mod === 'lab' && <BoardLab onOpenFullGuide={() => go('grades')} />}
+      {mod === 'lab' && (
+        <BoardLab
+          spec={spec}
+          setSpec={setSpec}
+          defects={defects}
+          setDefects={setDefects}
+          onOpenFullGuide={() => go('grades')}
+        />
+      )}
       {mod === 'grades' && <GradeReference onOpenLab={() => go('lab')} />}
       {mod === 'convert' && <VolumeConverter />}
     </div>
