@@ -1,8 +1,9 @@
 import * as THREE from 'three'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Scene } from '../scene/Scene'
 import { gradeBoard } from '../lumber/grading'
+import { fitDefects } from '../lumber/defects'
 import type { BoardSpec, Defect, DefectType, Face } from '../types'
 import { DEFECT_BASE_SIZE, DEFECT_LABEL } from '../types'
 import { Controls } from '../ui/Controls'
@@ -17,12 +18,14 @@ function clamp(x: number, lo: number, hi: number): number {
 }
 
 interface Props {
+  spec: BoardSpec
+  setSpec: Dispatch<SetStateAction<BoardSpec>>
+  defects: Defect[]
+  setDefects: Dispatch<SetStateAction<Defect[]>>
   onOpenFullGuide?: () => void
 }
 
-export function BoardLab({ onOpenFullGuide }: Props) {
-  const [spec, setSpec] = useState<BoardSpec>({ species: 'whiteOak', thicknessIn: 1, widthIn: 8, lengthFt: 10 })
-  const [defects, setDefects] = useState<Defect[]>([])
+export function BoardLab({ spec, setSpec, defects, setDefects, onOpenFullGuide }: Props) {
   const [activeFace, setActiveFace] = useState<Face>(1)
   const [armed, setArmed] = useState<DefectType | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -75,21 +78,21 @@ export function BoardLab({ onOpenFullGuide }: Props) {
     }
     setDefects(ds => [...ds, d])
     setArmed(null)
-  }, [armed, spec.lengthFt, spec.widthIn, activeFace])
+  }, [armed, spec.lengthFt, spec.widthIn, activeFace, setDefects])
 
   const moveDefect = useCallback((id: string, x: number, y: number) => {
     setDefects(ds => ds.map(d => (d.id === id ? { ...d, x, y } : d)))
-  }, [])
+  }, [setDefects])
 
   const resizeDefect = useCallback((id: string, patch: Partial<{ x: number; l: number; y: number; w: number }>) => {
     setDefects(ds => ds.map(d => (d.id === id ? { ...d, ...patch } : d)))
-  }, [])
+  }, [setDefects])
 
   const removeSelected = useCallback(() => {
     if (!selectedId) return
     setDefects(ds => ds.filter(d => d.id !== selectedId))
     setSelectedId(null)
-  }, [selectedId])
+  }, [selectedId, setDefects])
 
   const resetAll = () => {
     setDefects([])
@@ -153,14 +156,14 @@ export function BoardLab({ onOpenFullGuide }: Props) {
 
         <div className="hud hud-tr">
           <div className="seg">
-            <button className={activeFace === 1 ? 'on' : ''} onClick={() => switchFace(1)}>Face 1</button>
-            <button className={activeFace === 2 ? 'on' : ''} onClick={() => switchFace(2)}>Face 2</button>
+            <button className={activeFace === 1 ? 'on' : ''} aria-pressed={activeFace === 1} onClick={() => switchFace(1)}>Face 1</button>
+            <button className={activeFace === 2 ? 'on' : ''} aria-pressed={activeFace === 2} onClick={() => switchFace(2)}>Face 2</button>
           </div>
           <button className="ghostbtn" onClick={resetAll}>Reset</button>
         </div>
 
         {armed && !why.active && (
-          <div className="hint">Click the board to place a {DEFECT_LABEL[armed].toLowerCase()}</div>
+          <div className="hint" role="status">Click the board to place a {DEFECT_LABEL[armed].toLowerCase()}</div>
         )}
 
         {!why.active && (
@@ -196,6 +199,7 @@ export function BoardLab({ onOpenFullGuide }: Props) {
           spec={spec}
           onChange={s => {
             setSpec(s)
+            setDefects(ds => fitDefects(ds, spec, s))
             closeWhy()
           }}
         />

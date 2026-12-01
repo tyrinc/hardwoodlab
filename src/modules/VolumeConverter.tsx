@@ -8,6 +8,7 @@
 // uses. All conversions route through board feet as the common pivot.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDialog } from '../ui/useDialog'
 
 // 1 BF = 144 in³; 1 in = 25.4 mm exactly, so 1 m³ = 1 / (144 × 0.0254³) BF.
 const BF_PER_M3 = 423.776
@@ -42,14 +43,26 @@ interface Results {
   mbf: number
   m3: number
   ft3: number
-  sqft: number
-  sqm: number
-  lf: number
+  /** null when the cross-section it depends on is missing */
+  sqft: number | null
+  sqm: number | null
+  lf: number | null
 }
 
-/** All conversions pivot through board feet. Returns null when there's nothing to convert. */
-function compute(value: number, unit: UnitKey, width: number, thick: number): Results | null {
-  if (!isFinite(value) || value === 0) return null
+/** a dimension field's value: a positive number, or null when blank or invalid */
+function parseDim(s: string): number | null {
+  const n = parseFloat(s)
+  return isFinite(n) && n > 0 ? n : null
+}
+
+/**
+ * All conversions pivot through board feet. Returns null when there's nothing
+ * to convert: no positive quantity, or an input unit that needs a width or
+ * thickness that hasn't been given. Outputs that need a missing dimension are
+ * null rather than guessed.
+ */
+function compute(value: number, unit: UnitKey, width: number | null, thick: number | null): Results | null {
+  if (!isFinite(value) || value <= 0) return null
 
   let bf: number
   switch (unit) {
@@ -57,9 +70,18 @@ function compute(value: number, unit: UnitKey, width: number, thick: number): Re
     case 'mbf': bf = value * 1000; break
     case 'm3': bf = value * BF_PER_M3; break
     case 'ft3': bf = value * BF_PER_FT3; break
-    case 'sqft': bf = value * thick; break
-    case 'sqm': bf = value * SQFT_PER_SQM * thick; break
-    case 'lf': bf = (value * width * thick) / 12; break
+    case 'sqft':
+      if (thick === null) return null
+      bf = value * thick
+      break
+    case 'sqm':
+      if (thick === null) return null
+      bf = value * SQFT_PER_SQM * thick
+      break
+    case 'lf':
+      if (thick === null || width === null) return null
+      bf = (value * width * thick) / 12
+      break
   }
 
   return {
@@ -67,13 +89,39 @@ function compute(value: number, unit: UnitKey, width: number, thick: number): Re
     mbf: bf / 1000,
     m3: bf / BF_PER_M3,
     ft3: bf / BF_PER_FT3,
-    sqft: bf / thick,
-    sqm: bf / thick / SQFT_PER_SQM,
-    lf: (bf * 12) / (width * thick),
+    sqft: thick === null ? null : bf / thick,
+    sqm: thick === null ? null : bf / thick / SQFT_PER_SQM,
+    lf: thick === null || width === null ? null : (bf * 12) / (width * thick),
   }
 }
 
-function fmt(n: number): string {
+/** Copy text, falling back to a hidden textarea where the Clipboard API is unavailable. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // permission denied or not focused: try the fallback
+  }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    ta.remove()
+    return ok
+  } catch {
+    return false
+  }
+}
+
+function fmt(n: number | null): string {
+  if (n === null) return DASH
   if (n === 0) return '0'
   const abs = Math.abs(n)
   if (abs >= 1000) return n.toLocaleString('en-US', { maximumFractionDigits: 2 })
@@ -92,7 +140,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 // A shareable PNG of the results, drawn in the TYR light palette.
-function renderImage(res: Results, inputSummary: string, width: number, thick: number): string {
+function renderImage(res: Results, inputSummary: string, width: number | null, thick: number | null): string {
   const dpr = 2
   const W = 600 * dpr
   const pad = 40 * dpr
@@ -104,9 +152,9 @@ function renderImage(res: Results, inputSummary: string, width: number, thick: n
     { label: 'MBF', value: fmt(res.mbf) },
     { label: 'Cubic Meters', value: fmt(res.m3) },
     { label: 'Cubic Feet', value: fmt(res.ft3) },
-    { label: `Square Feet @ ${thick}"`, value: fmt(res.sqft) },
-    { label: `Square Meters @ ${thick}"`, value: fmt(res.sqm) },
-    { label: `Lineal Feet @ ${width}" × ${thick}"`, value: fmt(res.lf) },
+    { label: thick === null ? 'Square Feet' : `Square Feet @ ${thick}"`, value: fmt(res.sqft) },
+    { label: thick === null ? 'Square Meters' : `Square Meters @ ${thick}"`, value: fmt(res.sqm) },
+    { label: width === null || thick === null ? 'Lineal Feet' : `Lineal Feet @ ${width}" × ${thick}"`, value: fmt(res.lf) },
   ]
 
   const titleH = 50 * dpr
@@ -188,8 +236,8 @@ export function VolumeConverter() {
   const [unit, setUnit] = useState<UnitKey>('mbf')
   const [width, setWidth] = useState('6')
   const [thick, setThick] = useState('1')
-  const [copied, setCopied] = useState<string | null>(null)
-  const [allCopied, setAllCopied] = useState(false)
+  const [toast, setToast] = useState<{ key: string; ok: boolean } | null>(null)
+  const [allCopied, setAllCopied] = useState<'ok' | 'failed' | null>(null)
   const [image, setImage] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -197,40 +245,46 @@ export function VolumeConverter() {
     inputRef.current?.focus()
   }, [])
 
-  const w = parseFloat(width) || 6
-  const t = parseFloat(thick) || 1
+  const w = parseDim(width)
+  const t = parseDim(thick)
   const res = useMemo(() => compute(parseFloat(value), unit, w, t), [value, unit, w, t])
 
+  // say what's missing instead of quietly assuming a 6" x 1" cross-section
+  const needsThick = unit === 'sqft' || unit === 'sqm' || unit === 'lf'
+  const needsWidth = unit === 'lf'
+  const hints: string[] = []
+  if (value !== '' && !(parseFloat(value) > 0)) hints.push('Enter a quantity above 0.')
+  if (t === null) hints.push(needsThick ? 'Enter a thickness above 0 to convert from this unit.' : 'Enter a thickness above 0 for square feet, square meters and lineal feet.')
+  if (w === null) hints.push(needsWidth ? 'Enter a width above 0 to convert from lineal feet.' : 'Enter a width above 0 for lineal feet.')
+
   const dimNote = (dim?: 'thick' | 'both') => {
-    if (dim === 'thick') return `@ ${t}" thick`
-    if (dim === 'both') return `@ ${w}" × ${t}"`
+    if (dim === 'thick' && t !== null) return `@ ${t}" thick`
+    if (dim === 'both' && t !== null && w !== null) return `@ ${w}" × ${t}"`
     return ''
   }
 
   const resultsText = () => {
     if (!res) return ''
-    return RESULT_ROWS.map(r => {
+    return RESULT_ROWS.filter(r => res[r.key] !== null).map(r => {
       const note = dimNote(r.dim)
       return `${UNIT_LABEL[r.unit]}: ${fmt(res[r.key])}${note ? ' ' + note : ''}`
     }).join('\n')
   }
 
-  const copyOne = (r: (typeof RESULT_ROWS)[number]) => {
-    if (!res) return
+  const copyOne = async (r: (typeof RESULT_ROWS)[number]) => {
+    if (!res || res[r.key] === null) return
     const note = dimNote(r.dim)
     const text = `${UNIT_LABEL[r.unit]}: ${fmt(res[r.key])}${note ? ' ' + note : ''}`
-    navigator.clipboard?.writeText(text).then(() => {
-      setCopied(r.key)
-      setTimeout(() => setCopied(c => (c === r.key ? null : c)), 900)
-    })
+    const ok = await copyText(text)
+    setToast({ key: r.key, ok })
+    setTimeout(() => setToast(c => (c?.key === r.key ? null : c)), ok ? 900 : 1800)
   }
 
-  const copyAll = () => {
+  const copyAll = async () => {
     if (!res) return
-    navigator.clipboard?.writeText(resultsText()).then(() => {
-      setAllCopied(true)
-      setTimeout(() => setAllCopied(false), 1500)
-    })
+    const ok = await copyText(resultsText())
+    setAllCopied(ok ? 'ok' : 'failed')
+    setTimeout(() => setAllCopied(null), 1500)
   }
 
   const makeImage = () => {
@@ -289,6 +343,7 @@ export function VolumeConverter() {
                 min="0"
                 step="any"
                 value={width}
+                aria-invalid={w === null}
                 onChange={e => setWidth(e.target.value)}
               />
             </div>
@@ -302,9 +357,13 @@ export function VolumeConverter() {
                 min="0"
                 step="any"
                 value={thick}
+                aria-invalid={t === null}
                 onChange={e => setThick(e.target.value)}
               />
             </div>
+          </div>
+          <div role="status">
+            {hints.map(h => <p className="convhint" key={h}>{h}</p>)}
           </div>
         </section>
 
@@ -312,8 +371,8 @@ export function VolumeConverter() {
           <div className="convresults-head">
             <div className="convcard-label"><span className="convdot" /> Results</div>
             <div className="convactions">
-              <button className={allCopied ? 'convbtn done' : 'convbtn'} onClick={copyAll} disabled={!res}>
-                {allCopied ? 'Copied' : 'Copy all'}
+              <button className={allCopied === 'ok' ? 'convbtn done' : 'convbtn'} onClick={copyAll} disabled={!res}>
+                {allCopied === 'ok' ? 'Copied' : allCopied === 'failed' ? 'Copy failed' : 'Copy all'}
               </button>
               <button className="convbtn" onClick={makeImage} disabled={!res}>Image</button>
             </div>
@@ -324,7 +383,7 @@ export function VolumeConverter() {
                 key={r.key}
                 className={r.wide ? 'convres wide' : 'convres'}
                 onClick={() => copyOne(r)}
-                disabled={!res}
+                disabled={!res || res[r.key] === null}
                 title="Click to copy"
               >
                 <span className="convval">{res ? fmt(res[r.key]) : DASH}</span>
@@ -332,7 +391,7 @@ export function VolumeConverter() {
                   {UNIT_LABEL[r.unit]}
                   {res && r.dim && <span className="convdim"> {dimNote(r.dim)}</span>}
                 </span>
-                {copied === r.key && <span className="convtoast">Copied</span>}
+                {toast?.key === r.key && <span className="convtoast" role="status">{toast.ok ? 'Copied' : 'Copy failed'}</span>}
               </button>
             ))}
           </div>
@@ -347,17 +406,30 @@ export function VolumeConverter() {
         </div>
       </div>
 
-      {image && (
-        <div className="convmodal" onClick={() => setImage(null)}>
-          <div className="convmodal-inner" onClick={e => e.stopPropagation()}>
-            <img src={image} alt="Volume conversion results" />
-            <div className="convmodal-row">
-              <a className="pill primary" href={image} download="tyr-volume-conversion.png">Download</a>
-              <button className="pill plain" onClick={() => setImage(null)}>Close</button>
-            </div>
-          </div>
+      {image && <ImageModal image={image} onClose={() => setImage(null)} />}
+    </div>
+  )
+}
+
+function ImageModal({ image, onClose }: { image: string; onClose: () => void }) {
+  const ref = useDialog<HTMLDivElement>(onClose)
+  return (
+    <div className="convmodal" onClick={onClose}>
+      <div
+        className="convmodal-inner"
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Conversion results image"
+        tabIndex={-1}
+        onClick={e => e.stopPropagation()}
+      >
+        <img src={image} alt="Volume conversion results" />
+        <div className="convmodal-row">
+          <a className="pill primary" href={image} download="TYR-volume-conversion.png">Download</a>
+          <button className="pill plain" onClick={onClose}>Close</button>
         </div>
-      )}
+      </div>
     </div>
   )
 }

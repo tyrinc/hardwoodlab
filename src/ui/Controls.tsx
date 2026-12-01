@@ -66,11 +66,11 @@ export function Controls({ spec, onChange }: Props) {
 
 function Stepper({ label, display, onStep }: { label: string; display: string; onStep: (dir: 1 | -1) => void }) {
   return (
-    <div className="ctl">
-      <label>{label}</label>
+    <div className="ctl" role="group" aria-label={label}>
+      <label aria-hidden="true">{label}</label>
       <div className="stepper">
         <button aria-label={`Decrease ${label}`} onClick={() => onStep(-1)}>−</button>
-        <span className="val">{display}</span>
+        <span className="val" aria-live="polite">{display}</span>
         <button aria-label={`Increase ${label}`} onClick={() => onStep(1)}>+</button>
       </div>
     </div>

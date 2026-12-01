@@ -21,7 +21,7 @@ const UPPER: GradeInfo[] = [
     stats: [
       ['Min board', '6″ wide × 8′ long'],
       ['Smallest cutting', '4″ × 5′ or 3″ × 7′'],
-      ['Cuttings allowed', 'SM ÷ 4'],
+      ['Cuttings allowed', 'SM ÷ 4, at most 4'],
       ['Graded on', 'Both faces'],
     ],
     bars: [{ n: 10, label: '83⅓% of the face, clear' }],
@@ -31,18 +31,18 @@ const UPPER: GradeInfo[] = [
   {
     id: 'g-f1f',
     name: 'FAS One Face',
-    aka: 'FAS 1F, or just F1F',
+    aka: 'written FAS1F',
     stats: [
       ['Min board', '6″ × 8′'],
       ['Smallest cutting', 'FAS sizes, on the face'],
-      ['Cuttings allowed', 'SM ÷ 4, on the face'],
+      ['Cuttings allowed', 'SM ÷ 4 (at most 4), on the face'],
       ['Graded on', 'Best face · back must make No. 1 Common'],
     ],
     bars: [
       { n: 10, label: 'face — 83⅓% clear' },
       { n: 8, label: 'back — 66⅔% clear' },
     ],
-    body: 'One FAS face over a back that grades at least No. 1 Common. Much of what trades as “FAS” is really a combination of FAS and F1F in the same bundle — one great face over a sound back is all you need anywhere only one face shows.',
+    body: 'One FAS face over a back that grades at least No. 1 Common. Much of what trades as “FAS” is really a combination of FAS and FAS1F in the same bundle — one great face over a sound back is all you need anywhere only one face shows.',
     uses: 'Everything FAS does where one face shows — panels, casework, doors.',
   },
   {
@@ -52,14 +52,14 @@ const UPPER: GradeInfo[] = [
     stats: [
       ['Min board', '4″ × 6′'],
       ['Smallest cutting', 'FAS sizes, on the face'],
-      ['Cuttings allowed', 'SM ÷ 4, on the face'],
+      ['Cuttings allowed', 'SM ÷ 4 (at most 4), on the face'],
       ['Graded on', 'Best face · back must make No. 1 Common'],
     ],
     bars: [
       { n: 10, label: 'face — 83⅓% clear' },
       { n: 8, label: 'back — 66⅔% clear' },
     ],
-    body: 'F1F requirements admitted on smaller boards: the face grades FAS and the back at least No. 1 Common, but boards from 4″ wide and 6′ long qualify. It lets shorter, narrower boards earn upper-grade prices — a staple of the northern hardwood trade.',
+    body: 'FAS1F requirements admitted on smaller boards: the face grades FAS and the back at least No. 1 Common, but boards from 4″ wide and 6′ long qualify. It lets shorter, narrower boards earn upper-grade prices — a staple of the northern hardwood trade.',
     uses: 'Upper-grade work at smaller sizes — doors, face frames, trim.',
   },
 ]
@@ -68,11 +68,11 @@ const COMMON: GradeInfo[] = [
   {
     id: 'g-1c',
     name: 'No. 1 Common',
-    aka: 'the “cabinet grade”',
+    aka: 'written #1C · the “cabinet grade”',
     stats: [
       ['Min board', '3″ × 4′'],
       ['Smallest cutting', '4″ × 2′ or 3″ × 3′'],
-      ['Cuttings allowed', '(SM + 1) ÷ 3'],
+      ['Cuttings allowed', '(SM + 1) ÷ 3, at most 5'],
       ['Graded on', 'The poorer face'],
     ],
     bars: [{ n: 8, label: '66⅔% of the face, clear' }],
@@ -82,11 +82,11 @@ const COMMON: GradeInfo[] = [
   {
     id: 'g-2a',
     name: 'No. 2A Common',
-    aka: 'the “economy grade”',
+    aka: 'written #2AC · the “economy grade”',
     stats: [
       ['Min board', '3″ × 4′'],
       ['Smallest cutting', '3″ × 2′'],
-      ['Cuttings allowed', 'SM ÷ 2'],
+      ['Cuttings allowed', 'SM ÷ 2, at most 7'],
       ['Graded on', 'The poorer face'],
     ],
     bars: [{ n: 6, label: '50% of the face, clear' }],
@@ -99,7 +99,7 @@ const COMMON: GradeInfo[] = [
     stats: [
       ['Min board', '3″ × 4′'],
       ['Smallest cutting', '3″ × 2′'],
-      ['Cuttings allowed', 'SM ÷ 2'],
+      ['Cuttings allowed', 'SM ÷ 2, at most 7'],
       ['Graded on', 'The poorer face'],
     ],
     bars: [{ n: 6, sound: true, label: '50% of the face, sound' }],
@@ -109,6 +109,7 @@ const COMMON: GradeInfo[] = [
   {
     id: 'g-3a',
     name: 'No. 3A Common',
+    aka: 'written #3AC',
     stats: [
       ['Min board', '3″ × 4′'],
       ['Smallest cutting', '3″ × 2′'],
@@ -144,13 +145,13 @@ interface RefRow {
 }
 
 const REF_ROWS: RefRow[] = [
-  { name: 'FAS', board: '6″ × 8′', cutting: '4″ × 5′ or 3″ × 7′', clear: '83⅓%', cuts: 'SM ÷ 4' },
-  { name: 'FAS 1F', note: 'back ≥ No. 1 Common', board: '6″ × 8′', cutting: 'FAS on the best face', clear: '83⅓%', cuts: 'SM ÷ 4' },
-  { name: 'Selects', note: 'back ≥ No. 1 Common', board: '4″ × 6′', cutting: 'FAS on the best face', clear: '83⅓%', cuts: 'SM ÷ 4' },
-  { name: 'No. 1 Common', board: '3″ × 4′', cutting: '4″ × 2′ or 3″ × 3′', clear: '66⅔%', cuts: '(SM + 1) ÷ 3' },
-  { name: 'No. 2A Common', board: '3″ × 4′', cutting: '3″ × 2′', clear: '50%', cuts: 'SM ÷ 2' },
+  { name: 'FAS', board: '6″ × 8′', cutting: '4″ × 5′ or 3″ × 7′', clear: '83⅓%', cuts: 'SM ÷ 4 (max 4)' },
+  { name: 'FAS1F', note: 'back ≥ #1C', board: '6″ × 8′', cutting: 'FAS on the best face', clear: '83⅓%', cuts: 'SM ÷ 4 (max 4)' },
+  { name: 'Selects', note: 'back ≥ #1C', board: '4″ × 6′', cutting: 'FAS on the best face', clear: '83⅓%', cuts: 'SM ÷ 4 (max 4)' },
+  { name: '#1C', note: 'No. 1 Common', board: '3″ × 4′', cutting: '4″ × 2′ or 3″ × 3′', clear: '66⅔%', cuts: '(SM + 1) ÷ 3 (max 5)' },
+  { name: '#2AC', note: 'No. 2A Common', board: '3″ × 4′', cutting: '3″ × 2′', clear: '50%', cuts: 'SM ÷ 2 (max 7)' },
   { name: 'No. 2B Common', note: 'sound cuttings', board: '3″ × 4′', cutting: '3″ × 2′', clear: '50% sound', cuts: 'SM ÷ 2' },
-  { name: 'No. 3A Common', board: '3″ × 4′', cutting: '3″ × 2′', clear: '33⅓%', cuts: 'No limit' },
+  { name: '#3AC', note: 'No. 3A Common', board: '3″ × 4′', cutting: '3″ × 2′', clear: '33⅓%', cuts: 'No limit' },
   { name: 'No. 3B Common', note: 'sound cuttings', board: '3″ × 4′', cutting: '1½″ × 2′', clear: '25% sound', cuts: 'No limit' },
 ]
 
@@ -300,7 +301,7 @@ export function GradeReference({ onOpenLab }: Props) {
           <h2>How a board is graded</h2>
           <ol className="gsteps">
             <li><span><b>Measure.</b> Species, thickness, width, length — and from those, the SM.</span></li>
-            <li><span><b>Pick the grading face.</b> Hardwood is graded from the poorer face. FAS must hold on both faces; F1F and Selects are the exceptions, graded from the better face with a minimum for the back.</span></li>
+            <li><span><b>Pick the grading face.</b> Hardwood is graded from the poorer face. FAS must hold on both faces; FAS1F and Selects are the exceptions, graded from the better face with a minimum for the back.</span></li>
             <li><span><b>Look up the grade’s requirements.</b> Minimum board size, minimum cutting size, number of cuttings allowed, and required yield — all keyed to SM.</span></li>
             <li><span><b>Place imaginary cuttings.</b> The fewest, largest defect-free rectangles the face allows, each at least the minimum cutting size.</span></li>
             <li><span><b>Tally the units.</b> Width in inches × length in feet, summed across the cuttings. Reach the grade’s share of SM × 12 and the board makes the grade; miss it and you drop a rung and try again.</span></li>
@@ -387,12 +388,12 @@ export function GradeReference({ onOpenLab }: Props) {
                     <td><span className="no">✕</span> short by 3.7</td>
                   </tr>
                   <tr>
-                    <td>F1F · Selects</td>
+                    <td>FAS1F · Selects</td>
                     <td colSpan={3}><span className="dim">needs one FAS-quality face — both faces here are alike</span></td>
                     <td><span className="no">✕</span> no FAS face</td>
                   </tr>
                   <tr>
-                    <td>No. 1 Common</td>
+                    <td>#1C</td>
                     <td>3 <span className="dim">(2 used)</span></td>
                     <td>64 <span className="dim">(66⅔%)</span></td>
                     <td>76.3 <span className="dim">(79%)</span></td>
@@ -454,7 +455,7 @@ export function GradeReference({ onOpenLab }: Props) {
           <p>
             Everything on this page is a simplified teaching summary of NHLA-style rules,
             matching the conventions of this app’s Board Grader. The lab estimates FAS,
-            FAS 1F, Selects, No. 1, No. 2A, and No. 3A Common; the sound-cutting grades
+            FAS1F, Selects, #1C, #2AC, and #3AC; the sound-cutting grades
             (No. 2B, No. 3B) are described here for completeness. None of it is an official
             grade — real tallies follow the current NHLA <i>Rules for the Measurement &amp;
             Inspection of Hardwood &amp; Cypress</i>.

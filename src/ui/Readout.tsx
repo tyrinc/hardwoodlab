@@ -27,7 +27,7 @@ export function Readout({ grade, whyActive, onWhy, onCloseWhy, onGuide }: Props)
         </div>
         <div className="vdiv" />
         <div className="stat grade">
-          <div className="v">{grade.finalName}</div>
+          <div className="v" aria-live="polite">{grade.finalName}</div>
           <div className="l">Estimated Grade</div>
           <div className="grade-links">
             <button className="why-btn" onClick={whyActive ? onCloseWhy : onWhy}>

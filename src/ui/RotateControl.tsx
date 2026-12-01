@@ -100,8 +100,8 @@ export function RotateControl() {
   return (
     <div
       className="rotate-pad"
-      role="slider"
-      aria-label="Rotate board — drag or use arrow keys"
+      role="application"
+      aria-label="Rotate the board: drag, or use the arrow keys"
       tabIndex={0}
       title="Drag to rotate the board"
       onPointerDown={onDown}

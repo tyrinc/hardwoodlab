@@ -12,9 +12,9 @@ interface Props {
 
 export function DefectBar({ armed, hasSelection, onArm, onRemove }: Props) {
   return (
-    <div className="chips">
+    <div className="chips" role="group" aria-label="Add a defect">
       {TYPES.map(t => (
-        <button key={t} className={armed === t ? 'armed' : ''} onClick={() => onArm(t)}>
+        <button key={t} className={armed === t ? 'armed' : ''} aria-pressed={armed === t} onClick={() => onArm(t)}>
           {DEFECT_LABEL[t]}
         </button>
       ))}

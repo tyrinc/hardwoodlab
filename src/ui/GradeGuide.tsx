@@ -1,4 +1,5 @@
 import { RULES } from '../lumber/grading'
+import { useDialog } from './useDialog'
 
 interface Row {
   name: string
@@ -10,9 +11,9 @@ interface Row {
 }
 
 const CUTS_LABEL: Record<string, string> = {
-  FAS: 'SM ÷ 4',
-  '1C': '(SM + 1) ÷ 3',
-  '2A': 'SM ÷ 2',
+  FAS: 'SM ÷ 4 (max 4)',
+  '1C': '(SM + 1) ÷ 3 (max 5)',
+  '2A': 'SM ÷ 2 (max 7)',
   '3A': 'No limit',
 }
 
@@ -32,8 +33,8 @@ function buildRows(): Row[] {
       cuts: CUTS_LABEL.FAS,
     },
     {
-      name: 'FAS 1F',
-      note: 'back ≥ No.1 Common',
+      name: 'FAS1F',
+      note: 'back ≥ #1C',
       board: '6″ × 8′',
       cutting: 'FAS on the best face',
       clear: '83⅓%',
@@ -41,7 +42,7 @@ function buildRows(): Row[] {
     },
     {
       name: 'Selects',
-      note: 'back ≥ No.1 Common',
+      note: 'back ≥ #1C',
       board: '4″ × 6′',
       cutting: 'FAS on the best face',
       clear: '83⅓%',
@@ -66,10 +67,19 @@ interface Props {
 }
 
 export function GradeGuide({ current, onClose, onOpenFull }: Props) {
+  const ref = useDialog<HTMLDivElement>(onClose)
   return (
     <div className="guide-backdrop" onClick={onClose}>
-      <div className="guide" onClick={e => e.stopPropagation()}>
-        <h2>The grades at a glance</h2>
+      <div
+        className="guide"
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="guide-title"
+        tabIndex={-1}
+        onClick={e => e.stopPropagation()}
+      >
+        <h2 id="guide-title">The grades at a glance</h2>
         <p className="guide-intro">
           A board is graded by how much clear wood its poorer face yields in a few
           rectangular cuttings. Clear wood is counted in cutting units — a cutting's

@@ -12,6 +12,7 @@ import { pointerState } from './interaction'
 
 const LIFT = 0.03
 const noRaycast: THREE.Mesh['raycast'] = () => undefined
+const noop = () => undefined
 
 export interface BoardProps {
   spec: BoardSpec
@@ -251,11 +252,29 @@ export function Board(props: BoardProps) {
           texture={sprites[d.type]}
           selected={d.id === selectedId && !whyActive}
           emphasized={d.id === emphasizedId}
-          interactive={d.face === activeFace || (d.type === 'wane' && activeFace === d.face)}
+          interactive={d.face === activeFace}
           resizable={RESIZABLE.includes(d.type)}
           activeFace={activeFace}
           onDown={startDrag(d)}
           onResizeStart={startResize(d)}
+        />
+      ))}
+
+      {/* Wane removes wood from the edge, so it shows on the other face too:
+          mirrored across the width (same physical edge), view-only there. */}
+      {defects.filter(d => d.type === 'wane').map(d => (
+        <DefectDecal
+          key={`${d.id}-back`}
+          d={{ ...d, face: d.face === 1 ? 2 : 1, y: W - d.y }}
+          dims={[L, T, W]}
+          texture={sprites.wane}
+          selected={false}
+          emphasized={d.id === emphasizedId}
+          interactive={false}
+          resizable={false}
+          activeFace={activeFace}
+          onDown={noop}
+          onResizeStart={noop}
         />
       ))}
 
