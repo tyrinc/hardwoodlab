@@ -131,8 +131,9 @@ export function BoardLab({ spec, setSpec, defects, setDefects, onOpenFullGuide }
           gl={{ antialias: true, alpha: true }}
           camera={{ fov: 32, near: 1, far: 4000, position: [70, 45, 120] }}
           onCreated={({ gl }) => {
-            gl.toneMapping = THREE.ACESFilmicToneMapping
-            gl.toneMappingExposure = 1.02
+            // Neutral keeps wood hues true; ACES pushed browns orange and flat
+            gl.toneMapping = THREE.NeutralToneMapping
+            gl.toneMappingExposure = 1.0
           }}
           onPointerMissed={() => setSelectedId(null)}
         >

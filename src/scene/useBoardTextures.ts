@@ -7,13 +7,15 @@ import { makeEdgeCanvas, makeEndCanvas, makeFaceCanvas } from '../lumber/texture
 export interface BoardTextures {
   face1: THREE.CanvasTexture
   face2: THREE.CanvasTexture
+  face1Height: THREE.CanvasTexture
+  face2Height: THREE.CanvasTexture
   edge: THREE.CanvasTexture
   end: THREE.CanvasTexture
 }
 
-function toTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+function toTexture(canvas: HTMLCanvasElement, color = true): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
+  if (color) tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 8
   tex.wrapS = THREE.ClampToEdgeWrapping
   tex.wrapT = THREE.ClampToEdgeWrapping
@@ -21,7 +23,7 @@ function toTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
 }
 
 type Slot = keyof BoardTextures
-const SLOTS: Slot[] = ['face1', 'face2', 'edge', 'end']
+const SLOTS: Slot[] = ['face1', 'face2', 'face1Height', 'face2Height', 'edge', 'end']
 
 interface Built {
   tex: BoardTextures
@@ -34,26 +36,34 @@ interface Built {
  * unchanged. The faces are the expensive ones and don't depend on thickness,
  * so a thickness change only redraws the edge and end grain.
  */
-function generate(spec: BoardSpec, prev: Built | null): Built {
+function generate(spec: BoardSpec, boardSeed: number, prev: Built | null): Built {
   const sp = SPECIES[spec.species]
   const Lin = spec.lengthFt * 12
-  // seeds are stable per species so the grain doesn't reshuffle on resize
-  const base = 1000 + SPECIES_LIST.indexOf(sp) * 97
-  const face = `${sp.key}|${Lin}|${spec.widthIn}`
+  // seeds stay put on resize so the grain doesn't reshuffle; Reset brings a new board
+  const base = 1000 + SPECIES_LIST.indexOf(sp) * 97 + boardSeed * 7919
+  const face = `${sp.key}|${Lin}|${spec.widthIn}|${boardSeed}`
   const keys: Record<Slot, string> = {
     face1: face,
     face2: face,
-    edge: `${sp.key}|${Lin}|${spec.thicknessIn}`,
-    end: `${sp.key}|${spec.widthIn}|${spec.thicknessIn}`,
+    face1Height: face,
+    face2Height: face,
+    edge: `${sp.key}|${Lin}|${spec.thicknessIn}|${boardSeed}`,
+    end: `${sp.key}|${spec.widthIn}|${spec.thicknessIn}|${boardSeed}`,
   }
-  const make: Record<Slot, () => HTMLCanvasElement> = {
-    face1: () => makeFaceCanvas(sp, Lin, spec.widthIn, base + 1),
-    face2: () => makeFaceCanvas(sp, Lin, spec.widthIn, base + 137),
-    edge: () => makeEdgeCanvas(sp, Lin, spec.thicknessIn, base + 211),
-    end: () => makeEndCanvas(sp, spec.widthIn, spec.thicknessIn, base + 307),
-  }
+  const reuse = (s: Slot) => !!prev && prev.keys[s] === keys[s]
   const tex = {} as BoardTextures
-  for (const s of SLOTS) tex[s] = prev && prev.keys[s] === keys[s] ? prev.tex[s] : toTexture(make[s]())
+  for (const [color, height, seed] of [['face1', 'face1Height', base + 1], ['face2', 'face2Height', base + 137]] as const) {
+    if (prev && reuse(color) && reuse(height)) {
+      tex[color] = prev.tex[color]
+      tex[height] = prev.tex[height]
+    } else {
+      const f = makeFaceCanvas(sp, Lin, spec.widthIn, seed)
+      tex[color] = toTexture(f.color)
+      tex[height] = toTexture(f.height, false)
+    }
+  }
+  tex.edge = prev && reuse('edge') ? prev.tex.edge : toTexture(makeEdgeCanvas(sp, Lin, spec.thicknessIn, base + 211))
+  tex.end = prev && reuse('end') ? prev.tex.end : toTexture(makeEndCanvas(sp, spec.widthIn, spec.thicknessIn, base + 307))
   return { tex, keys }
 }
 
@@ -67,21 +77,21 @@ function disposeUnused(old: Built, keep: Built | null) {
  * paint (the material falls back to a flat wood tone), then debounced
  * regeneration whenever species or dimensions settle.
  */
-export function useBoardTextures(spec: BoardSpec): BoardTextures | null {
+export function useBoardTextures(spec: BoardSpec, boardSeed = 0): BoardTextures | null {
   const [tex, setTex] = useState<BoardTextures | null>(null)
   const built = useRef<Built | null>(null)
 
   useEffect(() => {
     const handle = setTimeout(() => {
       const prev = built.current
-      const next = generate(spec, prev)
+      const next = generate(spec, boardSeed, prev)
       if (prev) disposeUnused(prev, next)
       built.current = next
       setTex(next.tex)
     }, built.current ? 180 : 0)
     return () => clearTimeout(handle)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spec.species, spec.widthIn, spec.lengthFt, spec.thicknessIn])
+  }, [spec.species, spec.widthIn, spec.lengthFt, spec.thicknessIn, boardSeed])
 
   return tex
 }

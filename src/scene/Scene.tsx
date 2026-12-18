@@ -53,7 +53,7 @@ export function Scene(props: SceneProps) {
       <directionalLight position={[-L * 0.4, L * 0.3, -L * 0.25]} intensity={0.35} />
       <directionalLight position={[0, L * 0.15, -L * 0.6]} intensity={0.25} />
 
-      <Board {...boardProps} />
+      <Board {...boardProps} boardSeed={resetNonce} />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -(T / 2 + Math.max(2.5, W * 0.35)), 0]} receiveShadow>
         <planeGeometry args={[L * 4, L * 4]} />

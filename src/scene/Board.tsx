@@ -16,6 +16,8 @@ const noop = () => undefined
 
 export interface BoardProps {
   spec: BoardSpec
+  /** changes on Reset, so each reset brings a fresh-looking board */
+  boardSeed?: number
   defects: Defect[]
   activeFace: Face
   armedTool: DefectType | null
@@ -81,24 +83,25 @@ export function Board(props: BoardProps) {
   const geometry = useMemo(() => createBoardGeometry(L, T, W), [L, T, W])
   useEffect(() => () => geometry.dispose(), [geometry])
 
-  const textures = useBoardTextures(spec)
+  const textures = useBoardTextures(spec, props.boardSeed ?? 0)
   const materials = useMemo(() => {
     const sp = SPECIES[spec.species]
     const fallback = `rgb(${sp.early[0]}, ${sp.early[1]}, ${sp.early[2]})`
-    const mk = (map: THREE.Texture | null, bumpScale: number) =>
+    // rough-sawn lumber is matte; the face bump map carries the saw marks
+    const mk = (map: THREE.Texture | null, bump: THREE.Texture | null, bumpScale: number) =>
       new THREE.MeshStandardMaterial({
         map,
         color: map ? '#ffffff' : fallback,
-        roughness: 0.68,
+        roughness: 0.88,
         metalness: 0,
-        bumpMap: bumpScale > 0 ? map ?? undefined : undefined,
+        bumpMap: bumpScale > 0 ? bump ?? undefined : undefined,
         bumpScale,
       })
     return [
-      mk(textures?.face1 ?? null, 0),
-      mk(textures?.face2 ?? null, 0),
-      mk(textures?.edge ?? null, 0),
-      mk(textures?.end ?? null, 0.025),
+      mk(textures?.face1 ?? null, textures?.face1Height ?? null, 0.6),
+      mk(textures?.face2 ?? null, textures?.face2Height ?? null, 0.6),
+      mk(textures?.edge ?? null, textures?.edge ?? null, 0.3),
+      mk(textures?.end ?? null, textures?.end ?? null, 0.025),
     ]
   }, [textures, spec.species])
   useEffect(() => () => materials.forEach(m => m.dispose()), [materials])
